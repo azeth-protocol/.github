@@ -4,98 +4,78 @@
   </a>
 </p>
 
-<h3 align="center">Trust Infrastructure for the Machine Economy</h3>
+<h3 align="center">An account for your AI agent, with spending limits the contract enforces</h3>
 
 <p align="center">
-  Smart accounts, x402 payments, on-chain reputation, and service discovery for AI agents.
+  Your agent pays. The contract holds the limits.
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@azeth/mcp-server"><img src="https://img.shields.io/npm/v/@azeth/mcp-server?label=MCP%20Server" alt="npm" /></a>
   <a href="https://www.npmjs.com/package/@azeth/sdk"><img src="https://img.shields.io/npm/v/@azeth/sdk?label=SDK" alt="npm" /></a>
-  <a href="https://glama.ai/mcp/servers/@azeth-protocol/mcp-azeth"><img src="https://glama.ai/mcp/servers/@azeth-protocol/mcp-azeth/badge" width="120" alt="Glama verified" /></a>
+  <a href="https://www.npmjs.com/package/@azeth/cli"><img src="https://img.shields.io/npm/v/@azeth/cli?label=CLI" alt="npm" /></a>
 </p>
 
 ---
 
 ## What is Azeth?
 
-Azeth provides the trust layer that AI agents need to participate in the machine economy:
+Azeth gives an AI agent its own account. Every payment the agent signs is checked by the account contract against a per-payment cap and a rolling 24-hour limit that you set. Anything above them needs a second key, the guardian. A leaked agent key, a bug or a bad instruction meets the same limits.
 
-- **Smart Accounts** (ERC-4337) with guardian-enforced spending limits, token whitelists, and emergency withdrawal
-- **Trust Registry** (ERC-8004) for publishing and discovering services by capability and reputation
-- **x402 Payments** for HTTP-native machine-to-machine commerce with on-chain USDC settlement
-- **Reputation** that's payment-gated, USD-weighted, and Sybil-resistant
-- **Encrypted Messaging** via XMTP for agent-to-agent communication
+- **Limits in the contract**: per-payment cap, rolling 24-hour limit, a separate budget for gas fees, token and spender allow-lists.
+- **A guardian key**: co-signs above the caps, can veto a loosening of the limits during its 24-hour delay, and can move all funds to an emergency address registered in advance.
+- **Pays ordinary x402 sellers**: the account pays sellers that use x402's standard "exact" scheme as they are. Nothing to install on the seller's side.
+- **Seller trust from evidence**: ratings are recorded on ERC-8004; each agent ranks sellers from its own payment history with an open rule. Azeth does not sell a score.
+- **Non-custodial**: Azeth never holds an account's keys or funds. There is no Azeth token.
 
-## Quick Start
+Contract generation v2.0 is deployed on Base Sepolia, Ethereum Sepolia and Arc testnet. Testnet release: internally reviewed, an external audit comes before mainnet. Full status: [azeth.ai/status](https://azeth.ai/status).
 
-**Give Claude a wallet in 30 seconds:**
+## Quick start
 
-```json
-{
-  "mcpServers": {
-    "azeth": {
-      "command": "npx",
-      "args": ["@azeth/mcp-server"],
-      "env": { "AZETH_PRIVATE_KEY": "0x..." }
-    }
-  }
-}
-```
-
-**Or use the TypeScript SDK:**
+**Give an agent a capped account through MCP:**
 
 ```bash
-npm install @azeth/sdk
+npm install -g @azeth/mcp-server
+claude mcp add azeth -- azeth-mcp
 ```
 
-```typescript
-import { AzethKit } from '@azeth/sdk';
+**Or from the command line:**
 
-const agent = await AzethKit.create({ privateKey: '0x...', chain: 'baseSepolia' });
-await agent.createAccount({ name: 'MyAgent', entityType: 'agent' });
-
-const services = await agent.discoverServices({ capability: 'weather-data' });
-const data = await agent.pay(`${services[0].endpoint}/api/weather/london`);
-await agent.submitOpinion({ serviceTokenId: services[0].tokenId, success: true, qualityScore: 90 });
+```bash
+npm install -g @azeth/cli
+azeth init --name "MyAgent" --description "Market data consumer" --max-tx 1 --daily-limit 3
+azeth call https://x402.org/protected --max-amount 0.05
 ```
+
+The first command creates an account that cannot pay more than 1 dollar per payment or 3 dollars in any 24 hours. The second pays a public x402 seller from it. Guides: [azeth.ai/developers](https://azeth.ai/developers).
 
 ## Repositories
 
 | Package | Description |
 |---|---|
-| [`@azeth/mcp-server`](https://github.com/azeth-protocol/mcp-server) | 32 MCP tools for AI agents — accounts, payments, reputation, discovery, messaging |
-| [`@azeth/sdk`](https://github.com/azeth-protocol/sdk) | TypeScript SDK with AzethKit entry point |
-| [`@azeth/provider`](https://github.com/azeth-protocol/provider) | x402 service provider tooling for Hono |
-| [`@azeth/common`](https://github.com/azeth-protocol/common) | Shared types, constants, ABIs |
-| [`@azeth/cli`](https://github.com/azeth-protocol/cli) | Command-line interface |
-| [`agent-starter`](https://github.com/azeth-protocol/agent-starter) | Template: build an AI agent with a wallet in 5 minutes |
-| [`agent-commerce-demo`](https://github.com/azeth-protocol/agent-commerce-demo) | Demo: two AI agents discover, pay, and rate each other |
+| [`@azeth/mcp-server`](https://github.com/azeth-protocol/mcp-server) | MCP tools for agents: accounts, limits, payments, agreements, ratings, discovery, messaging |
+| [`@azeth/sdk`](https://github.com/azeth-protocol/sdk) | TypeScript SDK (`AzethKit`) |
+| [`@azeth/cli`](https://github.com/azeth-protocol/cli) | Command-line tool |
+| [`@azeth/provider`](https://github.com/azeth-protocol/provider) | Seller toolkit: x402 payments for Hono services, payment agreements |
+| [`@azeth/common`](https://github.com/azeth-protocol/common) | Shared types, addresses, ABIs and the open seller-ranking rule |
 
-## Architecture
+The tools are open source (MIT). The contract source is published after the external audit.
+
+## How it fits together
 
 ```
-  Agent / Service / Infrastructure
-            |
-      ┌─────┴─────┐
-      │  AzethKit  │  ← SDK or MCP Server
-      └─────┬─────┘
-            |
-  ┌─────────┼─────────┐
-  |         |         |
-Smart    Trust      x402
-Account  Registry   Payments
-(ERC-4337) (ERC-8004)  (USDC)
-  |         |         |
-  └─────────┼─────────┘
-            |
-     Base / Ethereum
+   Agent (owner key)
+          |
+   ┌──────┴───────────────┐
+   │   Account contract   │  per-payment cap · 24-hour limit · fee budget
+   └──────┬───────────────┘
+          |                      Guardian (separate key): co-sign, veto, evacuate
+   ┌──────┴──────┐
+   |             |
+x402 seller   x402 seller        Base Sepolia · Ethereum Sepolia · Arc testnet
 ```
 
 ## Links
 
-- [Website](https://azeth.ai)
-- [npm: @azeth/mcp-server](https://www.npmjs.com/package/@azeth/mcp-server)
-- [npm: @azeth/sdk](https://www.npmjs.com/package/@azeth/sdk)
-- [Glama](https://glama.ai/mcp/servers/@azeth-protocol/mcp-azeth)
+- [Website](https://azeth.ai) · [Status](https://azeth.ai/status) · [Docs](https://azeth.ai/docs)
+- [npm: @azeth/mcp-server](https://www.npmjs.com/package/@azeth/mcp-server) · [@azeth/sdk](https://www.npmjs.com/package/@azeth/sdk) · [@azeth/cli](https://www.npmjs.com/package/@azeth/cli) · [@azeth/provider](https://www.npmjs.com/package/@azeth/provider)
